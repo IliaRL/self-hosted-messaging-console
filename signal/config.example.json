@@ -1,0 +1,13 @@
+{
+  "api": {"base_url": "http://127.0.0.1:8080", "timeout_seconds": 30},
+  "min_messages_threshold": 0,
+  "account": {"phone_number": "${SIGNAL_PHONE_NUMBER}"},
+  "groups": [],
+  "schedule": [],
+  "logging": {
+    "level": "INFO",
+    "log_file": "logs/signal_automation.log",
+    "max_bytes": 1000000,
+    "backup_count": 3
+  }
+}

@@ -24,7 +24,7 @@ Session safety
 --------------
 The ``.session`` file and the secret-chat SQLite DB are the keys to the
 account and to every established secret chat. They must persist across
-restarts (launchd / reboot) and must never be shared between two running
+restarts (container restart / reboot) and must never be shared between two running
 processes — Telethon session files are SQLite and concurrent writers corrupt
 them. main.py therefore runs a SINGLE process for both scheduling and
 listening.

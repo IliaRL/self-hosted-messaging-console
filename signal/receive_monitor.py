@@ -31,8 +31,8 @@ import message_store
 import policy
 
 # ── Configuration ──────────────────────────────────────────────────────────────
-SIGNAL_API_WS  = "ws://127.0.0.1:8080"
-SIGNAL_API     = "http://127.0.0.1:8080"
+SIGNAL_API     = os.environ.get("SIGNAL_API", "http://127.0.0.1:8080")
+SIGNAL_API_WS  = "ws" + SIGNAL_API[len("http"):]
 PHONE_NUMBER   = os.getenv("SIGNAL_PHONE_NUMBER", "")
 # No default: an unset topic means no alerts, never a guessable public one.
 LOG_FILE       = "logs/receive_monitor.log"
@@ -334,7 +334,7 @@ async def listen() -> None:
                 exc, RECONNECT_WAIT,
             )
         except (ConnectionRefusedError, OSError) as exc:
-            # Docker / signal-api not yet up
+            # signal-cli not yet up
             logger.warning(
                 "Cannot connect to Signal API (%s). Reconnecting in %ds...",
                 exc, RECONNECT_WAIT,

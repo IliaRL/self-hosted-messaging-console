@@ -1,0 +1,17 @@
+{
+  "account": {
+    "api_id": "${TELEGRAM_API_ID}",
+    "api_hash": "${TELEGRAM_API_HASH}",
+    "session": "/secrets/telegram.session"
+  },
+  "secret": {"db_path": "/secrets/secret_chats.db", "auto_accept": true, "ttl_seconds": 0},
+  "min_messages_threshold": 0,
+  "recipients": [],
+  "schedule": [],
+  "logging": {
+    "level": "INFO",
+    "log_file": "logs/telegram_automation.log",
+    "max_bytes": 1000000,
+    "backup_count": 3
+  }
+}

@@ -134,7 +134,7 @@ def main() -> None:
     print(f"   Image   : {'configured' if image_path else '(none)'}")
     if variants:
         print(f"   Variants: {len(variants)} ({', '.join(sorted(variants))})")
-    print("\nRestart the service (bash install-service.sh) to pick up the changes.")
+    print("\nRestart Telegram (console > Service > Restart) to pick up the changes.")
 
 
 if __name__ == "__main__":

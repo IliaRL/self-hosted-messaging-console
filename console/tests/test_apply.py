@@ -41,7 +41,7 @@ class FakeHost:
             # contain a quote themselves, so a bare strip reverses it.
             self.files.pop(cmd[len("rm -f "):].strip("'"), None)
             return 0, ""
-        if "status" in cmd or "launchctl print" in cmd or "pm2 pid" in cmd:
+        if cmd.startswith('test "$(cat'):  # the status probe (paths._service)
             return (0 if self.running else 1), ""
         return 0, "log line"
 

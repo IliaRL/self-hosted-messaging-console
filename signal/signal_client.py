@@ -10,8 +10,9 @@ from __future__ import annotations
 import base64
 import json
 import mimetypes
+import os
 import logging
-import subprocess
+import socket
 from pathlib import Path
 from typing import Optional
 
@@ -45,17 +46,12 @@ _REASONS = (  # substring in signal-cli's error → reason word
 )
 
 
-# One JSON-RPC call to the signal-cli daemon, run inside the container. Other
-# lines on this connection are incoming messages, so only the answer is printed.
-_DAEMON_CALL = r"""
-import json, socket, sys
-conn = socket.create_connection(("127.0.0.1", 6001), timeout=45)
-conn.sendall(sys.stdin.buffer.read() + b"\n")
-for line in conn.makefile("rb"):
-    if json.loads(line).get("id") == 1:
-        sys.stdout.buffer.write(line)
-        break
-"""
+# The signal-cli daemon's own JSON-RPC port, for what the REST API can't do
+# (joining from a link, username lookups). It listens on 127.0.0.1 inside the
+# signal-cli container; this automation shares that container's network
+# (docker-compose.yml), so it's reachable here without the Docker socket.
+_host, _, _port = os.environ.get("SIGNAL_DAEMON", "127.0.0.1:6001").rpartition(":")
+DAEMON = (_host, int(_port))
 
 
 class SignalClient:
@@ -143,15 +139,21 @@ class SignalClient:
             raise SignalAPIError(f"Unexpected request error: {exc}") from exc
 
     def _daemon(self, method: str, params: dict) -> dict:
-        """One JSON-RPC call to the signal-cli daemon inside the container; its
-        answer ({"result"} or {"error"}). The call travels on stdin, never argv."""
+        """One JSON-RPC call to the signal-cli daemon; its answer ({"result"}
+        or {"error"}). The link travels in the request body, never in argv."""
         body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method,
                            "params": {"account": self.phone_number, **params}})
         try:
-            done = subprocess.run(["docker", "exec", "-i", "signal-api", "python3", "-c", _DAEMON_CALL],
-                                  input=body, capture_output=True, text=True, timeout=60)
-            return json.loads(done.stdout)
-        except (OSError, ValueError, subprocess.SubprocessError) as exc:
+            with socket.create_connection(DAEMON, timeout=45) as conn:
+                conn.sendall(body.encode() + b"\n")
+                # Other lines on this connection are incoming messages: only
+                # the answer to this call (id 1) is read.
+                for line in conn.makefile("rb"):
+                    answer = json.loads(line)
+                    if answer.get("id") == 1:
+                        return answer
+            raise ValueError("no answer")
+        except (OSError, ValueError) as exc:
             raise SignalAPIError(f"Could not reach the signal-cli daemon: {type(exc).__name__}") from exc
 
     def send_message(

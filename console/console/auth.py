@@ -39,7 +39,8 @@ ENROLL = os.path.join(DATA, "enroll.json")
 
 RP_ID = os.getenv("CONSOLE_RP_ID", "").strip()          # the console's https host name
 ORIGIN = os.getenv("CONSOLE_ORIGIN", "").strip() or f"https://{RP_ID}"
-DISABLED = os.getenv("CONSOLE_AUTH", "") == "off"        # tests and demo mode only
+# Off only in demo mode (synthetic data), never against real accounts.
+DISABLED = os.getenv("CONSOLE_AUTH", "") == "off" and bool(os.getenv("CONSOLE_FAKE_ROOT"))
 IDLE = 10 * 60
 CHALLENGE_TTL = 120
 ENROLL_TTL = 10 * 60

@@ -18,8 +18,9 @@ What happens
 
 This script writes to the SAME secret DB as the daemon. Do NOT run it while
 the main service is running against the same session, or two processes will
-contend for the Telethon session file. Stop the service first
-(`bash install-service.sh stop`), run this, then start it again.
+contend for the Telethon session file. Stop Telegram first
+(console > Service > Stop), run this with
+`docker compose run --rm telegram python setup_secret.py ...`, then start it again.
 """
 
 from __future__ import annotations

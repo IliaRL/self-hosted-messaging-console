@@ -3,7 +3,7 @@ __pycache__/
 *.pyc
 .pytest_cache/
 
-# Runtime logs (pm2 writes console.err/console.out here on the VPS)
+# Runtime logs
 logs/
 
 # macOS

@@ -11,6 +11,7 @@ MESSAGE.md.tmp
 IMG's/
 logs/
 data/
+secrets/
 control/
 
 .venv/

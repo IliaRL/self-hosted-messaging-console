@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 from . import paths
+from .hosts import _sq
 
 
 def _cmd(host, platform: str, verb: str, lines: int = 50) -> str:
     template = paths.SERVICE_CMDS[(platform, host.name)][verb]
-    return template.format(repo=paths.repo_path(platform, host.name), n=lines)
+    return template.format(repo=_sq(paths.repo_path(platform, host.name)), n=int(lines))
 
 
 def status(host, platform: str) -> bool:

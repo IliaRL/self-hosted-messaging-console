@@ -100,7 +100,7 @@ def wait_for_api(client: SignalClient, base_url: str, poll_seconds: int = 15) ->
     Block indefinitely until the Signal REST API is reachable.
 
     This replaces a hard sys.exit(1) so the process stays alive and naturally
-    recovers when Docker / OrbStack comes back up — without requiring launchd
+    recovers when signal-cli comes back up — without requiring a supervisor
     to crash-restart the service.
 
     Parameters
@@ -116,7 +116,7 @@ def wait_for_api(client: SignalClient, base_url: str, poll_seconds: int = 15) ->
         return
 
     logger.warning(
-        "Signal API at '%s' is not reachable (Docker/OrbStack may still be starting). "
+        "Signal API at '%s' is not reachable (signal-cli may still be starting). "
         "Will retry every %ds until it is available — no restart needed.",
         base_url,
         poll_seconds,
@@ -863,7 +863,7 @@ def main() -> None:
     group_activity.init_db()
 
     # ── Wait for API (replaces hard sys.exit — process stays alive) ──────────
-    # This handles Docker / OrbStack starting slowly after a reboot or wake.
+    # This handles signal-cli starting slowly after a reboot or wake.
     wait_for_api(client, cfg["api"]["base_url"])
     logger.info("Signal API is healthy at %s.", cfg["api"]["base_url"])
 
@@ -882,8 +882,9 @@ def main() -> None:
     # ── Register scheduled jobs ───────────────────────────────────────────────
     enabled_groups = [g for g in cfg["groups"] if g.get("enabled", True)]
     if not enabled_groups:
-        logger.error("No enabled groups in config. Add at least one group to proceed.")
-        sys.exit(1)
+        # A fresh install has none yet: keep running so the group list reaches
+        # the console, where you pick who gets the message.
+        logger.warning("No enabled groups yet; scheduled sends go to no one until you add some.")
 
     min_messages = cfg.get("min_messages_threshold", 0)
     if min_messages > 0:

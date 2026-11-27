@@ -45,22 +45,31 @@ def img_dir(platform: str, host: str) -> str:
     return f"{repo_path(platform, host)}/{IMG_SUBDIR}"
 
 
-# ponytail: pm2 until Phase 2 replaces these with control-file requests.
+# Service control without the Docker socket: each automation container runs
+# docker/supervise.sh, which obeys request files in control/supervisor/.
+# {repo} arrives shell-quoted (services._cmd). Each verb waits until the
+# supervisor confirms, so the answer the console shows is the real state.
+_SUP = "{repo}/control/supervisor"
+_UP = (f'test "$(cat {_SUP}/state 2>/dev/null)" = running'
+       f' && test -n "$(find {_SUP}/alive -mmin -1 2>/dev/null)"')
+_GONE = "echo \"the automation's container isn't answering\" >&2; exit 1"
+
+
+def _service(platform: str) -> dict[str, str]:
+    wait = "i=0; while [ $i -lt 30 ]; do {cond} && exit 0; i=$((i+1)); sleep 1; done; " + _GONE
+    return {
+        "status": _UP,
+        "up": f"mkdir -p {_SUP} && rm -f {_SUP}/paused; " + wait.replace("{cond}", f"({_UP})"),
+        "restart": (f"mkdir -p {_SUP} && rm -f {_SUP}/paused; old=$(cat {_SUP}/started 2>/dev/null); "
+                    f"touch {_SUP}/restart; "
+                    + wait.replace("{cond}", f'[ "$(cat {_SUP}/started 2>/dev/null)" != "$old" ] && ({_UP})')),
+        "down": f"mkdir -p {_SUP} && touch {_SUP}/paused; " + wait.replace("{cond}", f"! ({_UP})"),
+        "logs": "tail -n {n} {repo}/" + LOG_FILE[platform],
+    }
+
+
 SERVICE_CMDS: dict[tuple[str, str], dict[str, str]] = {
-    ("signal", "local"): {
-        "up": "pm2 restart signal-automation signal-automation-monitor --update-env",
-        "down": "pm2 stop signal-automation signal-automation-monitor",
-        "restart": "pm2 restart signal-automation signal-automation-monitor --update-env",
-        "status": "pm2 pid signal-automation | grep -q '[1-9]'",
-        "logs": "pm2 logs signal-automation --lines {n} --nostream",
-    },
-    ("telegram", "local"): {
-        "up": "pm2 restart telegram-automation --update-env",
-        "down": "pm2 stop telegram-automation",
-        "restart": "pm2 restart telegram-automation --update-env",
-        "status": "pm2 pid telegram-automation | grep -q '[1-9]'",
-        "logs": "pm2 logs telegram-automation --lines {n} --nostream",
-    },
+    (p, "local"): _service(p) for p in PLATFORMS
 }
 
 
@@ -73,9 +82,9 @@ if FAKE_ROOT:
     HOME = {h: f"{FAKE_ROOT}/{h}" for h in HOSTS}
     for _key in SERVICE_CMDS:
         SERVICE_CMDS[_key] = {
-            "up": "touch '{repo}/.running'",
-            "restart": "touch '{repo}/.running'",
-            "down": "rm -f '{repo}/.running'",
-            "status": "test -e '{repo}/.running'",
-            "logs": "tail -n {n} '{repo}/" + LOG_FILE[_key[0]] + "'",
+            "up": "touch {repo}/.running",
+            "restart": "touch {repo}/.running",
+            "down": "rm -f {repo}/.running",
+            "status": "test -e {repo}/.running",
+            "logs": "tail -n {n} {repo}/" + LOG_FILE[_key[0]],
         }

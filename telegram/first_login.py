@@ -1,16 +1,15 @@
 """
 first_login.py — One-time interactive Telegram login.
 
-Run this ONCE on the machine before installing the launchd service:
+Run this ONCE on the server, before starting the stack:
 
-    export $(grep -v '^#' .env | xargs)
-    .venv/bin/python3 first_login.py
+    docker compose run --rm telegram python first_login.py
 
 It will:
   1. connect to Telegram with your api_id / api_hash,
   2. prompt for the login code Telegram sends to your app/SMS,
   3. prompt for your 2FA cloud password if you have one,
-  4. create the session file (default: logs/telegram.session).
+  4. create the session file (TELEGRAM_SESSION; /secrets/telegram.session in Docker).
 
 After this succeeds, the daemon authenticates silently from that session
 file forever — no further interactive input. If the session file is deleted

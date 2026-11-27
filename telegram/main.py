@@ -24,8 +24,7 @@ Flags
                  recipients now, then exit.
 
 Like the Signal project, main.py does NOT auto-load .env — it reads secrets
-from the environment (the launchd plist injects them; for manual runs, export
-them first, e.g.  `export $(grep -v '^#' .env | xargs)`).
+from the environment (docker-compose.yml passes them in from .env).
 """
 
 from __future__ import annotations
@@ -1115,9 +1114,9 @@ async def async_main(args: argparse.Namespace) -> None:
     # ── Long-running scheduler + listener ────────────────────────────────────
     recips = enabled_recipients(cfg)
     if not recips:
-        logger.error("No enabled recipients in config. Add at least one to proceed.")
-        await sender.stop()
-        sys.exit(1)
+        # A fresh install has none yet: keep running so the chat list reaches
+        # the console, where you pick who gets the message.
+        logger.warning("No enabled recipients yet; scheduled sends go to no one until you add some.")
 
     if self_min := cfg.get("min_messages_threshold", 0):
         logger.info(

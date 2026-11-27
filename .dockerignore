@@ -1,0 +1,8 @@
+# Only code goes into images. Never secrets, messages or media.
+**
+!docker/
+!console/console/
+!console/static/
+!console/requirements.txt
+!signal/requirements.txt
+!telegram/requirements.txt

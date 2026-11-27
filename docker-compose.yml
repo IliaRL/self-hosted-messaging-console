@@ -1,0 +1,92 @@
+# The whole stack. Nothing here is reachable from the internet:
+#   - only the console publishes a port, and only on 127.0.0.1 (Tailscale
+#     Serve turns that into https on your tailnet);
+#   - signal-cli publishes nothing; only the Signal automation, which shares
+#     its network, can reach it;
+#   - no container gets the Docker socket, so none of them can take over the host.
+# Secrets live in ./secrets (Telegram) and the signal-cli-data volume (Signal).
+# The console mounts neither.
+name: messaging-console
+
+x-hardened: &hardened
+  user: "${APP_UID:-1000}:${APP_GID:-1000}"
+  read_only: true
+  tmpfs: ["/tmp:size=256m,mode=1777"]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: unless-stopped
+  # No container logs: the automations keep their own, on a 24 h clock.
+  # To debug, switch to json-file for a while, then back.
+  logging: { driver: none }
+
+services:
+  signal-cli:
+    image: bbernhard/signal-cli-rest-api:0.102@sha256:6b35b3527459aec9c459398de33f4f229239b3f17b0989d4bceb5191ad71fca9
+    environment:
+      MODE: json-rpc
+    volumes:
+      - signal-cli-data:/home/.local/share/signal-cli
+    # Third-party image. It starts as its own user and uses a setuid helper
+    # for root-only setup, then runs signal-cli and its API as that non-root
+    # user. So: no `no-new-privileges` (it blocks that helper), and only the
+    # five capabilities setup needs (tested: dropping any one stops it booting).
+    # Running it as root instead would keep no-new-privileges but put Java as
+    # root, which is worse. No ports published.
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID]
+    restart: unless-stopped
+    logging: { driver: none }
+    # Its own network: the console and Telegram can't reach its API (which is
+    # full control of the Signal account). Only the Signal automation, which
+    # shares this container's network, can.
+    networks: [signal]
+
+  signal:
+    <<: *hardened
+    build: { context: ., dockerfile: docker/automation.Dockerfile, args: { APP: signal } }
+    depends_on: [signal-cli]
+    # Shares signal-cli's network, so it reaches the REST API and the daemon's
+    # JSON-RPC port on 127.0.0.1, which nothing else can.
+    network_mode: "service:signal-cli"
+    environment:
+      TZ: ${TZ:-UTC}
+      SIGNAL_PHONE_NUMBER: ${SIGNAL_PHONE_NUMBER:-}
+      NTFY_TOPIC: ${NTFY_TOPIC:-}
+    volumes:
+      - ./signal:/app
+    command: ["supervise.sh", "python main.py --config config.json", "python receive_monitor.py"]
+
+  telegram:
+    <<: *hardened
+    build: { context: ., dockerfile: docker/automation.Dockerfile, args: { APP: telegram } }
+    environment:
+      TZ: ${TZ:-UTC}
+      TELEGRAM_API_ID: ${TELEGRAM_API_ID:-}
+      TELEGRAM_API_HASH: ${TELEGRAM_API_HASH:-}
+      TELEGRAM_PHONE: ${TELEGRAM_PHONE:-}
+      TELEGRAM_SESSION: /secrets/telegram.session
+      TELEGRAM_SECRET_DB: /secrets/secret_chats.db
+      NTFY_TOPIC: ${NTFY_TOPIC:-}
+    volumes:
+      - ./telegram:/app
+      - ./secrets/telegram:/secrets
+    command: ["supervise.sh", "python main.py --config config.json"]
+
+  console:
+    <<: *hardened
+    build: { context: ., dockerfile: docker/console.Dockerfile }
+    environment:
+      TZ: ${TZ:-UTC}
+      CONSOLE_RP_ID: ${CONSOLE_RP_ID:?set CONSOLE_RP_ID in .env (your Tailscale Serve name)}
+    ports:
+      - "127.0.0.1:8765:8765"
+    volumes:
+      - ./signal:/data/signal
+      - ./telegram:/data/telegram
+      - ./data/console:/app/data
+
+networks:
+  signal: {}
+
+volumes:
+  signal-cli-data:

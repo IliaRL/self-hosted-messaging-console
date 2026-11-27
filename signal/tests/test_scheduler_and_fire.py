@@ -1,7 +1,6 @@
 import json
 import os
 import json
-import subprocess
 from pathlib import Path
 from datetime import date
 
@@ -173,24 +172,35 @@ def test_console_join_reports_each_outcome_in_the_thread_and_never_the_link(tmp_
     assert link not in caplog.text
 
 
-def test_join_group_sends_the_link_on_stdin_and_reads_the_daemons_answer(monkeypatch):
-    runs = []
+def test_join_group_asks_the_daemon_over_its_socket(monkeypatch):
+    import socketserver
+    import threading
 
-    def run(argv, **kwargs):
-        runs.append((argv, kwargs["input"]))
-        return subprocess.CompletedProcess(argv, 0, stdout=answers.pop(0), stderr="")
+    import signal_client
 
-    monkeypatch.setattr(subprocess, "run", run)
-    answers = ['{"jsonrpc":"2.0","result":{"groupId":"g","onlyRequested":true},"id":1}',
-               '{"jsonrpc":"2.0","error":{"code":-1,"message":"Group link is invalid"},"id":1}', ""]
-    client = SignalClient("http://x", "+1555")
-    link = "https://signal.group/#abc"
-    assert client.join_group(link) == {"groupId": "g", "onlyRequested": True}
-    assert link not in " ".join(runs[0][0])
-    assert json.loads(runs[0][1])["params"] == {"account": "+1555", "uri": link}
-    for _ in range(2):  # refused by Signal; no answer at all (container down)
-        with pytest.raises(SignalAPIError):
-            client.join_group(link)
+    got = []
+    answers = [b'{"id":"x","method":"receive"}\n{"jsonrpc":"2.0","result":{"groupId":"g","onlyRequested":true},"id":1}\n',
+               b'{"jsonrpc":"2.0","error":{"code":-1,"message":"Group link is invalid"},"id":1}\n', b""]
+
+    class Daemon(socketserver.StreamRequestHandler):
+        def handle(self):
+            got.append(self.rfile.readline())
+            self.wfile.write(answers.pop(0))
+
+    server = socketserver.TCPServer(("127.0.0.1", 0), Daemon)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    monkeypatch.setattr(signal_client, "DAEMON", server.server_address)
+    try:
+        client = SignalClient("http://x", "+1555")
+        link = "https://signal.group/#abc"
+        assert client.join_group(link) == {"groupId": "g", "onlyRequested": True}
+        assert json.loads(got[0])["params"] == {"account": "+1555", "uri": link}
+        for _ in range(2):  # refused by Signal; no answer at all
+            with pytest.raises(SignalAPIError):
+                client.join_group(link)
+    finally:
+        server.shutdown()
+        server.server_close()
 
 
 def test_receive_monitor_keeps_phone_sent_dms_but_not_groups(monkeypatch):

@@ -7,10 +7,9 @@ SECRET chat (auto-deletes 1 day after read). Everyone else is added as a regular
 DM recipient. Both kinds land in config.json → recipients[] as enabled entries,
 so the scheduler sends to all of them on schedule.
 
-    cd ~/telegram-automation
-    .venv/bin/python3 setup_archived_secret.py            # defaults: 10 secret
-    .venv/bin/python3 setup_archived_secret.py --secret-limit 5
-    .venv/bin/python3 setup_archived_secret.py --dry-run  # list, send nothing
+    docker compose run --rm telegram python setup_archived_secret.py            # defaults: 10 secret
+    docker compose run --rm telegram python setup_archived_secret.py --secret-limit 5
+    docker compose run --rm telegram python setup_archived_secret.py --dry-run  # list, send nothing
 
 ⚠️  PEER ACCEPTANCE (secret chats only)
    A secret chat is a handshake: until that person taps "Accept" in Telegram,
@@ -19,8 +18,8 @@ so the scheduler sends to all of them on schedule.
    here can force acceptance — it's Telegram's E2E consent step.
 
 ⚠️  SINGLE PROCESS
-   Stop the main service first (it holds the session file open):
-       bash install-service.sh stop
+   Stop Telegram first (it holds the session file open):
+       console > Service > Stop
 
 Options
 -------
@@ -197,7 +196,7 @@ async def run(secret_limit: int, delay: float, limit: int, dry_run: bool) -> Non
           f"{sum(1 for e in new_entries if e['type']=='dm')} DM).")
     print("\n>>> ASK EACH SECRET-CHAT PERSON TO OPEN TELEGRAM AND TAP ACCEPT. <<<")
     print("    Regular-DM recipients need no acceptance.")
-    print("\nNext: python main.py --send-test  (then bash install-service.sh)")
+    print("\nNext: start Telegram again (console > Service > Start).")
 
 
 def main() -> None:

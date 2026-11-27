@@ -203,8 +203,8 @@ posted in a Telegram group, joins as the account linked to the console instead
 (Telegram: `ImportChatInvite` / `JoinChannel` through the userbot). It's a control request (`group_join` feature), and the outcome
 shows as a note in that thread: joined, waiting on an admin, or refused. The
 REST API can't join from a link, so the automation calls `joinGroup` on the
-signal-cli daemon inside the `signal-api` container with `docker exec`, which
-means the user running it needs docker access.
+signal-cli daemon's own JSON-RPC port (127.0.0.1:6001 in the signal-cli
+container, whose network the Signal automation shares). No Docker socket.
 
 ### What is kept, and for how long
 
@@ -221,14 +221,13 @@ means the user running it needs docker access.
   reads "You got a message on PlayStation" (Signal) or "You got a message on
   Xbox" (Telegram), on an unguessable `NTFY_TOPIC` in each automation's `.env`
   (empty = no alerts).
-- The signal-api container logs nothing (`logging: none`).
+- No container keeps logs (`logging: none` in docker-compose.yml).
 - Photos, videos and files in direct and group chats are kept with their message in each
   repo's `logs/media/` (shown in Chats via `/api/media`) and deleted with it,
   on the same clock. Busy Signal groups fill several hundred MB a day, so a
   week's window needs the disk for it. Only photos and videos display inline; anything else downloads.
 - `retention.sh`, from cron on the server (`7 * * * * <repo>/console/retention.sh`),
-  deletes signal-cli attachments older than 24 h every hour and flushes pm2's
-  logs daily.
+  deletes signal-cli attachments older than 24 h every hour.
 - The page is served only on the tailnet, behind the passkey lock; API
   responses are `no-store`, and uvicorn keeps no access log. Unread marks
   live in `data/store.json` on the server (pruned after 31 days), not on the phone.

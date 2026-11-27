@@ -145,7 +145,7 @@ def test_save_without_restart_skips_the_restart(client, signal_config):
     res = client.post("/api/apply", json={"platform": "signal", "host": "local",
                                           "model": state, "restart": False})
     assert res.status_code == 200 and res.json()["restarted"] is False
-    assert not any("pm2 restart" in c for c in app_mod._host("local").commands)
+    assert not any("supervisor/restart" in c for c in app_mod._host("local").commands)
 
 
 def test_backup_diff_carries_no_message(client):
