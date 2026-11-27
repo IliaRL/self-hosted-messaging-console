@@ -74,6 +74,20 @@ then `docker compose restart console`.
 The containers run as uid 1000 by default; set `APP_UID`/`APP_GID` in `.env`
 to your own user's ids (`id -u`, `id -g`) so the folders stay yours.
 
+## Check it's locked
+
+    sudo ./doctor.sh
+
+It checks, rather than assumes: the firewall drops everything but Tailscale;
+nothing listens on a public address that the firewall doesn't close, and no
+container port is published past `127.0.0.1` (Docker would skip the firewall);
+SSH takes keys only and no root; security updates are automatic; `.env` and
+the secrets are yours alone; the passkey lock is on and the console can't see
+your secrets; every image is pinned and every container runs without root,
+capabilities or the Docker socket. FAIL means a way in (exit code 1); WARN
+means something isn't finished, such as an account not linked yet. Run it
+after setup and after any change to the server.
+
 ## Before you use it
 
 - Telegram userbots break Telegram's rules on automation, and accounts can be

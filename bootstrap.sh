@@ -130,5 +130,6 @@ These steps hand over account access, so none of them is possible from the web p
     docker compose up -d
     docker compose exec console python -m console.auth enroll
 
-Then open https://$RP_ID on your phone, tap "Add a passkey" and enter the code.
+Then open https://$RP_ID on your phone, tap "Add a passkey" and enter the code,
+and check it is all locked down:  sudo ./doctor.sh
 EOF
