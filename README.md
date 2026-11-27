@@ -15,28 +15,56 @@ needs a passkey (Face ID or your device's unlock), and a passkey can only be
 added with a one-time code made on the server itself. Your account sessions
 and keys never leave the server.
 
-## Setup
+## Setup on a fresh VPS
 
-On a server with Docker and Tailscale (a bootstrap script for a fresh VPS is
-coming), from this folder:
+Any Ubuntu LTS server with 2 GB of memory or more (signal-cli runs on Java).
+Put your SSH public key in `/root/.ssh/authorized_keys` (most providers do
+this when you create the server), log in as root, then:
+
+    git clone <this repo> /opt/messaging-console
+    cd /opt/messaging-console && ./bootstrap.sh
+
+It turns on automatic security updates, creates a `console` user (it asks you
+for a password, which only sudo uses), turns off SSH passwords and root login,
+installs Docker and Tailscale, and asks you to sign the server in to your
+tailnet. Before it closes the firewall to everything but Tailscale, it asks you
+to check that `ssh console@<tailscale ip>` works from another device: from then
+on that is the only way in, with your provider's web console as the rescue
+path. Last, it publishes the console on your tailnet with Tailscale Serve
+(turn on HTTPS for your tailnet if it asks), writes `CONSOLE_RP_ID` and your
+user's ids into `.env`, and prints the next steps.
+
+The `console` user is in the `docker` group, which is as good as root on that
+server. Keep its SSH key safe.
+
+Then log in as `console`, `cd /opt/messaging-console`, fill in the rest of
+`.env`, run `docker compose build`, and go on to "Link your accounts".
+
+## Setup on a server you already run
+
+With Docker and Tailscale installed, from this folder:
 
     cp .env.example .env && chmod 600 .env        # then fill it in
     cp signal/config.example.json signal/config.json
     cp telegram/config.example.json telegram/config.json
     mkdir -p secrets/telegram data/console && chmod 700 secrets secrets/telegram data/console
+    sudo tailscale serve --bg --https=443 http://127.0.0.1:8765
     docker compose build
 
-Link your accounts. Do this on the server itself: these steps hand over
-account access, so none of them is possible from the web page.
+Keep inbound ports closed except over Tailscale; nothing here needs one.
+
+## Link your accounts
+
+Do this on the server itself: these steps hand over account access, so none of
+them is possible from the web page.
 
     docker compose run --rm telegram python first_login.py
     docker compose up -d signal-cli
     docker compose run --rm signal python link.py
 
-Start everything, publish the console on your tailnet, and add your passkey:
+Start everything and add your passkey:
 
     docker compose up -d
-    sudo tailscale serve --bg 443 http://127.0.0.1:8765
     docker compose exec console python -m console.auth enroll
 
 Open `https://<CONSOLE_RP_ID>` on your phone, tap "Add a passkey" and enter
