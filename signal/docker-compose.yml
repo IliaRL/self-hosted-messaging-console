@@ -1,0 +1,51 @@
+# ─────────────────────────────────────────────
+#  Signal CLI REST API — OrbStack / VPS ready
+# ─────────────────────────────────────────────
+# OrbStack note:
+#   host.docker.internal resolves correctly on OrbStack (macOS).
+#   On a Linux VPS, add `extra_hosts: ["host.docker.internal:host-gateway"]`
+#   to any service that needs to reach the host (already done below).
+# ─────────────────────────────────────────────
+
+services:
+  signal-api:
+    image: bbernhard/signal-cli-rest-api:latest
+    container_name: signal-api
+    restart: unless-stopped
+
+    environment:
+      # json-rpc mode: the daemon handles receive scheduling internally.
+      # Do NOT add AUTO_RECEIVE_SCHEDULE here — it is only valid in native mode
+      # and will cause a fatal crash on startup.
+      - MODE=json-rpc
+
+    ports:
+      # Bind ONLY to localhost — do NOT expose to 0.0.0.0 on a VPS.
+      # Reverse-proxy via nginx/caddy if external access is required.
+      - "127.0.0.1:8080:8080"
+
+    volumes:
+      # Persistent auth data — survives container restarts and image upgrades.
+      - signal-data:/home/.local/share/signal-cli
+
+    # OrbStack uses this for host-gateway resolution without any extra plugin.
+    # On a Linux VPS with Docker Engine, uncomment the line below:
+    # extra_hosts:
+    #   - "host.docker.internal:host-gateway"
+
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/v1/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 20s
+
+    # No container logs: they're a record of every API call with timestamps,
+    # and nothing here is allowed to outlive 24 h. To debug signal-cli, switch
+    # back to json-file temporarily (docker compose up -d to apply).
+    logging:
+      driver: "none"
+
+volumes:
+  signal-data:
+    name: signal-automation_signal-data

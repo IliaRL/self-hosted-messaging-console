@@ -1,0 +1,51 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+env/
+
+# Secrets — never commit
+.env
+MESSAGE.md
+MESSAGE.md.tmp
+# config.json holds the recipient list and account details. `config.json.*` also
+# covers the timestamped .bak copies, which carry exactly the same secrets — one
+# glob so a new backup-naming variant cannot quietly reopen the hole.
+config.json
+config.json.*
+*.bak
+
+# Telethon session files — these ARE credentials. Never commit.
+*.session
+*.session-journal
+
+# Secret-chat persistence DB — contains E2E keys. Never commit.
+logs/secret_chats.db
+logs/secret_chats.db-*
+
+# Any runtime SQLite DB plus its WAL/SHM sidecars, not only the two named ones.
+logs/*.db
+logs/*.db-*
+
+# Logs (keep directory, ignore content)
+logs/*.log
+logs/*.log.*
+
+# Local AI/tooling state
+.claude/
+.gemini/
+
+# macOS
+.DS_Store
+
+# Console requests (send now / test / reply) — transient, may hold reply text
+control/
+# Runner state the console reads (send history, capabilities, chat list)
+logs/sends.jsonl
+logs/runner.json
+logs/chats.json
+logs/chats.tmp
+# Chat photos/videos kept 24 h for the console (message_store.keep_file)
+logs/media/

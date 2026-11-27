@@ -1,0 +1,469 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#edf0f3" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#10151c" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Messaging">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="apple-touch-icon" href="/static/icon.png">
+<link rel="manifest" href="/static/manifest.json">
+<link rel="icon" href="/static/icon.png">
+<title>Messaging console</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body data-platform="signal" class="locked">
+
+<!-- Nothing below loads until a passkey unlocks the API -->
+<div id="lock" class="lock">
+  <div class="lock-card">
+    <p class="brand">Messaging console</p>
+    <p id="lock-msg" class="hint" role="status"></p>
+    <button type="button" id="lock-unlock" class="primary" hidden>Unlock with Face ID</button>
+    <form id="lock-enroll" class="lock-enroll" hidden>
+      <label class="field">
+        <span class="field-label">Setup code from the server</span>
+        <input id="lock-code" inputmode="numeric" autocomplete="one-time-code" maxlength="8" required>
+      </label>
+      <button class="primary">Add this device's passkey</button>
+    </form>
+    <button type="button" id="lock-add" class="quiet" hidden>Add a passkey</button>
+  </div>
+</div>
+
+<div class="shell">
+  <aside class="rail" id="rail">
+    <div class="rail-head">
+      <p class="brand">Messaging console</p>
+      <!-- Phones: the switchboard folds into this one line -->
+      <button type="button" id="rail-toggle" class="rail-toggle" aria-expanded="false" aria-controls="board">
+        <span class="dot" id="rail-dot" aria-hidden="true"></span><span id="rail-now"></span>
+      </button>
+      <button type="button" id="lock-now" class="quiet lock-now" aria-label="Lock" title="Lock">
+        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+      </button>
+    </div>
+
+    <nav id="board" class="board" aria-label="Automations"></nav>
+
+    <details class="week" id="week" open>
+      <summary>Next 7 days</summary>
+      <ol id="timeline" class="timeline"></ol>
+    </details>
+
+    <label class="privacy-toggle">
+      <input type="checkbox" id="privacy">
+      <span>Blur message and names</span>
+    </label>
+  </aside>
+
+  <main>
+    <header class="hero" id="hero" aria-live="polite">
+      <p class="hero-target" id="hero-target">Loading…</p>
+      <p class="hero-next"><span id="hero-time" class="hero-time">--:--</span>
+        <span id="hero-day" class="hero-day"></span></p>
+      <p class="hero-meta" id="hero-meta"></p>
+    </header>
+
+    <div id="banner" class="banner" role="alert" hidden></div>
+    <div id="offline" class="offline" role="status" hidden>Offline, reconnecting…</div>
+
+    <nav class="tabs" role="tablist" aria-label="Sections">
+      <button role="tab" data-tab="compose" aria-selected="true">Message</button>
+      <button role="tab" data-tab="schedule">Schedule</button>
+      <button role="tab" data-tab="recipients">Recipients <span id="tab-rcount" class="tab-count"></span></button>
+      <button role="tab" data-tab="chats">Chats <span id="tab-unread" class="tab-count"></span></button>
+      <button role="tab" data-tab="service">Service</button>
+    </nav>
+
+    <!-- Message -->
+    <section class="panel" data-panel="compose" role="tabpanel">
+      <label class="field">
+        <span class="field-label">Message</span>
+        <textarea id="msg" rows="12" spellcheck="false" class="sensitive"></textarea>
+      </label>
+      <p class="hint"><span id="chars">0</span> characters. <span id="msg-usage"></span></p>
+
+      <div class="field">
+        <span class="field-label">Photos and videos</span>
+        <div id="media"></div>
+      </div>
+
+      <div class="field">
+        <span class="field-label">Other versions</span>
+        <p class="hint">A send time can use one of these instead of the message above. Choose which on the Schedule tab.</p>
+        <div id="variants" class="variants"></div>
+        <div class="inline"><button id="add-variant">Add a version</button></div>
+      </div>
+      <p class="note" data-needs="variants"></p>
+    </section>
+
+    <!-- Schedule -->
+    <section class="panel" data-panel="schedule" role="tabpanel" hidden>
+      <div class="field">
+        <div class="inline">
+          <span class="field-label grow">Repeating</span>
+          <button id="pause-all" class="quiet"></button>
+        </div>
+        <div id="rhythm"></div>
+      </div>
+
+      <div class="field busy">
+        <label class="inline busy-head">
+          <span class="switch"><input id="busy-on" type="checkbox"><span></span></span>
+          <span class="field-label">Only send to busy groups</span>
+        </label>
+        <div class="inline" id="busy-body">
+          <span>Skip a group until it has</span>
+          <span class="stepper">
+            <button type="button" id="th-down" class="quiet" aria-label="Fewer">−</button>
+            <input id="threshold" type="number" min="1" step="1" inputmode="numeric" aria-label="New messages needed">
+            <button type="button" id="th-up" class="quiet" aria-label="More">+</button>
+          </span>
+          <span>new messages since the last send.</span>
+        </div>
+        <p class="hint" id="threshold-hint"></p>
+      </div>
+
+      <div class="field">
+        <span class="field-label" id="extras-label">Extra send times</span>
+        <p class="hint" id="extras-hint"></p>
+        <div id="slots" class="slots"></div>
+        <div class="inline"><button id="add-slot"></button></div>
+      </div>
+
+      <p class="note" data-needs="targets"></p>
+
+      <details class="fold">
+        <summary>Pacing, days off and copying</summary>
+        <div class="fold-body">
+          <div class="field" data-gate="pacing">
+            <span class="field-label">Pacing</span>
+            <p class="hint">Wait a random time between recipients of one send, so it doesn't arrive as a burst. 0 sends back to back.</p>
+            <div class="inline">
+              <span>Wait</span>
+              <input id="pace-min" type="number" min="0" max="3600" step="1" aria-label="Minimum seconds">
+              <span>to</span>
+              <input id="pace-max" type="number" min="0" max="3600" step="1" aria-label="Maximum seconds">
+              <span>seconds</span>
+            </div>
+          </div>
+
+          <div class="field" data-gate="blackout_dates">
+            <span class="field-label">Days off</span>
+            <p class="hint">Nothing scheduled sends on these dates.</p>
+            <div class="inline">
+              <input id="blackout-add" type="date" aria-label="Add a day off">
+              <button id="blackout-btn" class="quiet">Add</button>
+            </div>
+            <div id="blackouts" class="chips"></div>
+          </div>
+
+          <div class="inline"><button id="copy-schedule" class="quiet"></button></div>
+        </div>
+      </details>
+    </section>
+
+    <!-- Recipients -->
+    <section class="panel" data-panel="recipients" role="tabpanel" hidden>
+      <div class="toolbar">
+        <input id="search" type="search" placeholder="Search name, id or tag" aria-label="Search recipients">
+        <div class="seg" id="type-seg" aria-label="Type">
+          <button data-v="all" class="on">All</button>
+          <button data-v="group">Groups</button>
+          <button data-v="dm">DMs</button>
+          <button data-v="secret">Secret</button>
+        </div>
+      </div>
+
+      <details class="fold" id="filters">
+        <summary>Filter and sort<span id="filters-on" class="fold-note"></span></summary>
+        <div class="toolbar">
+          <select id="tag-filter" aria-label="Filter by tag"></select>
+          <select id="show-filter" aria-label="Show">
+            <option value="all">On and off</option>
+            <option value="on">On only</option>
+            <option value="off">Off only</option>
+            <option value="skip">Skipped next send</option>
+            <option value="cansend">Can be sent to</option>
+            <option value="cantsend">Can't be sent to</option>
+          </select>
+          <select id="sort" aria-label="Sort">
+            <option value="config">Config order</option>
+            <option value="name">Name</option>
+            <option value="type">Type</option>
+            <option value="activity">Least active first</option>
+          </select>
+        </div>
+      </details>
+
+      <details class="fold sets">
+        <summary>Saved sets</summary>
+        <div class="sets-body">
+          <select id="set-pick" aria-label="Saved sets"></select>
+          <button id="set-use" class="quiet">Turn on only this set</button>
+          <button id="set-save" class="quiet">Save who's on as a set</button>
+          <button id="set-delete" class="quiet danger">Delete set</button>
+        </div>
+      </details>
+
+      <div class="selbar" id="selbar" hidden>
+        <strong id="selcount"></strong>
+        <button data-bulk="on">Turn on</button>
+        <button data-bulk="off">Turn off</button>
+        <button data-bulk="tag">Add tag…</button>
+        <button data-bulk="pause" data-gate="paused_until">Pause until…</button>
+        <button data-bulk="test" data-gate="control">Send test</button>
+        <button data-bulk="untag">Remove tag…</button>
+        <button data-bulk="remove" class="danger">Remove</button>
+        <span class="grow"></span>
+        <button data-bulk="invert" class="quiet">Invert</button>
+        <button data-bulk="clear" class="quiet">Clear</button>
+      </div>
+
+      <div class="list-head">
+        <label class="check"><input type="checkbox" id="select-shown" aria-label="Select all shown"></label>
+        <span id="rcount" class="hint"></span>
+      </div>
+      <p id="tidy" class="tidy" hidden></p>
+      <div id="recipients" class="rlist"></div>
+      <div id="other-groups" class="rlist other-groups" hidden></div>
+
+      <div class="inline">
+        <button id="add-recipient">Add recipient</button>
+        <button id="pick-chats" class="quiet" data-gate="chats">Pick from your chats</button>
+        <button id="import-recipients" class="quiet">Paste a list</button>
+      </div>
+      <p class="note" data-needs="paused_until"></p>
+    </section>
+
+    <!-- Chats: Signal and Telegram direct and group messages on this machine, as long as each automation keeps them -->
+    <section class="panel" data-panel="chats" role="tabpanel" hidden>
+      <div id="chat-list-view">
+        <div class="inline chat-head">
+          <p class="hint grow">Signal and Telegram · <span id="chat-window">last 24 hours</span></p>
+          <button id="chat-new" class="primary">New chat</button>
+        </div>
+        <div class="chat-filters">
+          <div id="chat-views" class="seg" role="group" aria-label="Show">
+            <button type="button" data-view="direct" aria-pressed="true">Direct</button>
+            <button type="button" data-view="unread" aria-pressed="false">Unread</button>
+            <button type="button" data-view="groups" aria-pressed="false">Groups</button>
+          </div>
+          <div id="chat-apps" class="seg" role="group" aria-label="Which app" hidden>
+            <button type="button" data-app="all" aria-pressed="true">All</button>
+            <button type="button" data-app="signal" aria-pressed="false">Signal</button>
+            <button type="button" data-app="telegram" aria-pressed="false">Telegram</button>
+          </div>
+        </div>
+        <div id="unread-tools" class="unread-tools" hidden>
+          <p class="hint">Direct messages you haven't opened, kept past the window until you do.</p>
+          <div id="unread-signal" class="unread-app" hidden>
+            <p class="hint grow"><strong class="signal">Signal</strong> <span id="unread-signal-status"></span></p>
+            <button id="unread-check-signal" type="button">Check Signal</button>
+          </div>
+          <div id="unread-telegram" class="unread-app" hidden>
+            <p class="hint grow"><strong class="telegram">Telegram</strong> <span id="unread-status"></span></p>
+            <button id="unread-check" type="button">Check Telegram</button>
+          </div>
+        </div>
+        <input id="chat-search" type="search" placeholder="Search chats" aria-label="Search chats" autocomplete="off">
+        <ul id="chat-list" class="chat-list"></ul>
+        <p id="chat-off" class="empty" hidden></p>
+        <p id="chat-hits-head" class="chat-hits-head" hidden></p>
+        <ul id="chat-hits" class="chat-list"></ul>
+      </div>
+      <div id="chat-thread-view" hidden>
+        <div class="thread-head">
+          <button id="chat-back" class="icon-btn quiet" aria-label="Back to chats">
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <span id="chat-avatar"></span>
+          <div class="thread-who">
+            <h2 id="chat-title" class="chat-title sensitive"></h2>
+            <span id="chat-badge" class="thread-app"></span>
+          </div>
+          <button id="chat-links" type="button" class="quiet links-btn" hidden>
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.7-5.7l-1.3 1.3M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.7 5.7l1.3-1.3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Links<span id="chat-links-n" class="pill"></span>
+          </button>
+          <label id="chat-expire" class="expire" hidden>
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="13" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 9v4l2.5 2M9 2h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            <select id="chat-expire-sel" aria-label="Disappearing messages">
+              <option value="" selected>Timer</option>
+              <option value="0">Off</option>
+              <option value="3600">1 hour</option>
+              <option value="86400">1 day</option>
+              <option value="604800">1 week</option>
+              <option value="2419200">4 weeks</option>
+            </select>
+          </label>
+        </div>
+        <ol id="chat-msgs" class="chat-msgs sensitive" aria-live="polite"></ol>
+        <!-- Replying to / editing a message, like the apps' bar above the composer -->
+        <div id="chat-ctx" class="ctx-chip" hidden>
+          <span class="ctx-text">
+            <strong id="chat-ctx-label" class="sensitive"></strong>
+            <span id="chat-ctx-snippet" class="sensitive"></span>
+          </span>
+          <button id="chat-ctx-clear" class="icon-btn quiet" aria-label="Cancel">
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+        <div id="chat-file-chip" class="file-chip" hidden>
+          <ul id="chat-files" class="file-strip sensitive" aria-label="To send"></ul>
+          <audio id="chat-voice-preview" controls hidden></audio>
+          <button id="chat-file-clear" class="icon-btn quiet" aria-label="Remove all">
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+        <p id="chat-readonly" class="hint readonly" hidden>Groups are read-only here. Tap someone’s message to message them directly.</p>
+        <!-- Signal's spam check: a first message to someone new can need a captcha -->
+        <form id="chat-captcha" class="captcha-bar" hidden>
+          <p>Signal wants a captcha before you can message someone new.
+            <a href="https://signalcaptchas.org/challenge/generate.html" target="_blank" rel="noopener noreferrer">Open the captcha</a>,
+            solve it, then long-press (or right-click) <strong>Open Signal</strong>, copy the link and paste it here.</p>
+          <div class="captcha-row">
+            <input id="chat-captcha-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"
+                   placeholder="signalcaptcha://…" aria-label="Captcha link">
+            <button class="primary">Send to Signal</button>
+          </div>
+        </form>
+        <div id="chat-compose" class="chat-compose">
+          <button id="chat-attach" class="icon-btn" aria-label="Add photos, videos or a file">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M20.5 11.5l-8.3 8.3a5 5 0 01-7.1-7.1l8.6-8.6a3.3 3.3 0 014.7 4.7l-8.6 8.6a1.7 1.7 0 01-2.4-2.4l7.9-7.9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <input id="chat-file" type="file" multiple hidden>
+          <button id="chat-quick" class="icon-btn" aria-label="Saved replies" title="Saved replies">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 3.5h12a1 1 0 011 1V21l-7-4.5L5 21V4.5a1 1 0 011-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+          </button>
+          <textarea id="chat-text" rows="1" class="sensitive" aria-label="Message" placeholder="Message"></textarea>
+          <button id="chat-mic" class="icon-btn" aria-label="Record a voice message" title="Record a voice message" hidden>
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5.5 11a6.5 6.5 0 0013 0M12 17.5V21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          </button>
+          <button id="chat-send" class="primary send-btn" aria-label="Send">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4.5 12L3 4.5 21 12 3 19.5zM4.5 12H11" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+        <p id="chat-status" class="hint" role="status"></p>
+        <!-- Tap or right-click a message: react, reply, copy, edit, delete -->
+        <div id="msg-menu" class="msg-menu" popover></div>
+      </div>
+    </section>
+
+    <!-- Service -->
+    <section class="panel" data-panel="service" role="tabpanel" hidden>
+      <div class="svc-row">
+        <p id="svc" class="svc"></p>
+        <div class="inline">
+          <button data-act="up">Start</button>
+          <button data-act="restart">Restart</button>
+          <button data-act="down" class="danger">Stop</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <span class="field-label">Alerts on this phone</span>
+        <p id="push-note" class="hint"></p>
+        <div class="inline">
+          <button id="push-on" type="button" class="primary" hidden>Turn on for this device</button>
+          <button id="push-test" type="button" hidden>Send a test</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <span class="field-label">Health</span>
+        <dl id="health" class="health"></dl>
+      </div>
+
+      <div class="field" data-gate="keep_hours">
+        <label class="field-label" for="keep-hours">Keep chat messages for</label>
+        <p class="hint" id="keep-hint"></p>
+        <div class="inline"><select id="keep-hours">
+          <option value="1">1 hour</option>
+          <option value="6">6 hours</option>
+          <option value="12">12 hours</option>
+          <option value="24">24 hours</option>
+          <option value="48">2 days</option>
+          <option value="72">3 days</option>
+          <option value="168">7 days</option>
+        </select></div>
+      </div>
+
+      <div class="field">
+        <span class="field-label">Log</span>
+        <div class="inline">
+          <button id="show-log">Load log</button>
+          <label class="check"><input type="checkbox" id="log-auto"> Refresh every 10 s</label>
+          <label class="check"><input type="checkbox" id="log-errors"> Problems only</label>
+          <input id="log-filter" type="search" placeholder="Filter lines" aria-label="Filter log">
+        </div>
+        <pre id="log" class="log" tabindex="0"></pre>
+      </div>
+
+      <div class="field" data-gate="history">
+        <span class="field-label">Recent sends</span>
+        <p class="hint" id="history-sum"></p>
+        <div class="inline">
+          <label class="check"><input type="checkbox" id="history-problems"> Problems only</label>
+          <button id="history-refresh" class="quiet">Refresh</button>
+        </div>
+        <ol id="history" class="history"></ol>
+      </div>
+
+      <div class="field">
+        <span class="field-label">Backups of config.json</span>
+        <p class="hint">One is made before every save. The newest five are kept.</p>
+        <ol id="backups" class="backups"></ol>
+      </div>
+    </section>
+  </main>
+</div>
+
+<footer class="savebar" id="savebar" hidden>
+  <span id="changes" class="changes"></span>
+  <button id="review" class="quiet">Review</button>
+  <button id="discard" class="quiet">Discard</button>
+  <span class="grow"></span>
+  <button id="save-only" title="Write the files without restarting. Changes go live at the next restart.">Save without restart</button>
+  <button id="apply" class="primary">Apply and restart</button>
+</footer>
+
+<dialog id="dlg">
+  <form method="dialog">
+    <h2 id="dlg-title"></h2>
+    <div id="dlg-body"></div>
+    <div class="inline dlg-actions">
+      <span class="grow"></span>
+      <button type="button" class="quiet" id="dlg-cancel" data-close="cancel">Cancel</button>
+      <button value="ok" class="primary" id="dlg-ok">OK</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- A chat photo, full screen; a tap or Esc closes it -->
+<dialog id="viewer" class="viewer" aria-label="Photo"><img id="viewer-img" alt=""></dialog>
+
+<!-- The links posted in a group -->
+<dialog id="links" class="links-dlg" aria-labelledby="links-title">
+  <div class="inline links-head">
+    <h2 id="links-title" class="grow">Links</h2>
+    <button type="button" class="quiet" data-close="">Close</button>
+  </div>
+  <div id="links-filter" class="seg" role="group" aria-label="Show">
+    <button type="button" data-links="all" aria-pressed="true">All</button>
+    <button type="button" data-links="join" aria-pressed="false">Join a group</button>
+  </div>
+  <ul id="links-list" class="links-list sensitive"></ul>
+  <p id="links-none" class="empty" hidden></p>
+  <p class="hint">From the messages kept here. Anyone in the group can post a link, so check where it goes before you open it. Opening a link uses the app on this phone; Join uses the account linked to this console.</p>
+</dialog>
+
+<script src="/static/links.js"></script>
+<script src="/static/schedule.js"></script>
+<script src="/static/app.js"></script>
+</body>
+</html>

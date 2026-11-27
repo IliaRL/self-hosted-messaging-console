@@ -1,0 +1,48 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+env/
+
+# Secrets — never commit
+.env
+MESSAGE.md
+MESSAGE.md.tmp
+# config.json holds the group/recipient list. `config.json.*` also covers the
+# timestamped .bak copies, which carry exactly the same secrets.
+config.json
+config.json.*
+*.bak
+
+# Signal device-linking QR codes. These ARE credentials: scanning one links a
+# device to the account. Both hosts produce their own.
+*-qr.png
+
+# Runtime SQLite state. group_activity.db-wal alone was 4 MB, and none of this
+# was ignored before the repo was created — the whole set was committable.
+logs/*.db
+logs/*.db-*
+
+# Logs (keep directory, ignore content)
+logs/*.log
+logs/*.log.*
+
+# Local AI/tooling state
+.claude/
+.gemini/
+
+# macOS
+.DS_Store
+
+# Console requests (send now / test / reply) — transient, may hold reply text
+control/
+# Runner state the console reads (send history, capabilities, chat list)
+logs/sends.jsonl
+logs/runner.json
+logs/chats.json
+logs/chats.tmp
+logs/known_groups.*
+# Chat photos/videos kept 24 h for the console (message_store.keep_file)
+logs/media/

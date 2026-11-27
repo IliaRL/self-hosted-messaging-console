@@ -1,0 +1,21 @@
+# Secrets and personal data: never commit any of these.
+.env
+*.session
+*.session-journal
+*.db
+*.db-*
+config.json
+config.json.*
+MESSAGE.md
+MESSAGE.md.tmp
+IMG's/
+logs/
+data/
+control/
+
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.DS_Store

@@ -1,0 +1,17 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Runtime logs (pm2 writes console.err/console.out here on the VPS)
+logs/
+
+# macOS
+.DS_Store
+
+# Local AI/tooling state
+.claude/
+.gemini/
+
+# Console-owned store (saved sets, pause stash)
+data/
