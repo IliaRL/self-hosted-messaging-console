@@ -1,0 +1,37 @@
+# Every push and pull request: no secrets anywhere in the history, and the
+# tests and shell lint pass. Actions are pinned by commit, gitleaks by checksum.
+name: ci
+on: [push, pull_request]
+permissions:
+  contents: read
+
+jobs:
+  secrets:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0, persist-credentials: false }
+      - name: gitleaks (whole history)
+        run: |
+          v=8.30.1
+          curl -fsSLo gl.tgz "https://github.com/gitleaks/gitleaks/releases/download/v$v/gitleaks_${v}_linux_x64.tar.gz"
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gl.tgz" | sha256sum -c -
+          tar xzf gl.tgz gitleaks
+          ./gitleaks git --no-banner --redact --exit-code 1 .
+
+  tests:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - name: shellcheck
+        run: shellcheck -S warning bootstrap.sh doctor.sh docker/supervise.sh console/run.sh console/retention.sh
+      - name: console
+        working-directory: console
+        run: uv run --locked pytest -q
+      - name: signal and telegram
+        run: |
+          for app in signal telegram; do
+            (cd $app && PYTHONPATH=. uv run --no-project --python 3.12 --with-requirements requirements.txt --with pytest python -m pytest -q)
+          done

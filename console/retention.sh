@@ -7,7 +7,7 @@
 set -u
 export PATH=/usr/local/bin:/usr/bin:/bin
 root="$(cd "$(dirname "$0")/.." && pwd)"
-cd "$root"
+cd "$root" || exit 1
 
 # Every image/file anyone sends you on Signal (groups included) lands here.
 docker compose exec -T signal-cli find /home/.local/share/signal-cli/attachments -type f -mmin +1440 -delete

@@ -6,8 +6,9 @@
 *.db-*
 config.json
 config.json.*
-MESSAGE.md
-MESSAGE.md.tmp
+[Mm][Ee][Ss][Ss][Aa][Gg][Ee].md
+[Mm][Ee][Ss][Ss][Aa][Gg][Ee].md.tmp
+*.bak
 IMG's/
 logs/
 data/

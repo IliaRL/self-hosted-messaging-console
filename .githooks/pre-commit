@@ -1,0 +1,5 @@
+#!/bin/sh
+# Stops a commit that contains a secret. Turn it on once per clone:
+#   git config core.hooksPath .githooks
+command -v gitleaks >/dev/null || { echo "pre-commit: install gitleaks (brew install gitleaks) or the commit can't be checked." >&2; exit 1; }
+exec gitleaks git --pre-commit --staged --no-banner --redact .

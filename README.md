@@ -92,5 +92,19 @@ after setup and after any change to the server.
 
 - Telegram userbots break Telegram's rules on automation, and accounts can be
   limited. Use your own `api_id`/`api_hash`, and send at a human pace.
-- signal-cli is GPLv3 and runs as its own program.
+- signal-cli is GPLv3 and runs in its own container; this repo doesn't include it.
 - Your VPS provider controls the hardware and could in principle read the disk.
+
+## Contributing
+
+Turn on the secret check before your first commit (needs `gitleaks`):
+
+    git config core.hooksPath .githooks
+
+CI runs the same check over the whole history, plus the tests. Never commit a
+real `.env`, session, config, message or log; `.gitignore` covers them, and
+tests use made-up data only.
+
+## License
+
+MIT, see `LICENSE`. signal-cli and the other dependencies keep their own licenses.

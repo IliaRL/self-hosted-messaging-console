@@ -4,7 +4,7 @@
 # PASS = as it should be. FAIL = a way in, fix it (exit code 1). WARN = not
 # insecure, but something isn't finished or isn't running.
 set -uo pipefail
-cd "$(dirname "$0")"
+cd "$(dirname "$0")" || exit 2
 
 fails=0 warns=0
 pass() { printf '\033[32mPASS\033[0m %s\n' "$*"; }
